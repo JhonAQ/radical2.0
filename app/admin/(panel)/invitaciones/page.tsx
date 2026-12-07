@@ -2,7 +2,7 @@ import { cookies, headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
-import { createInvite, revokeInvite } from "../../actions";
+import { createInvite, deleteUnusedInvite, revokeInvite } from "../../actions";
 import { adminButtonClass, adminInputClass } from "../../types";
 import { FlashMessage } from "../../components/FlashMessage";
 import { PendingFieldset } from "../../components/PendingFieldset";
@@ -179,6 +179,17 @@ export default async function InvitacionesPage({
                       className="font-bold text-red-700 hover:underline"
                     >
                       Desactivar enlace
+                    </ConfirmSubmitButton>
+                  </form>
+                )}
+                {people.length === 0 && !invite.consumed_at && (
+                  <form action={deleteUnusedInvite}>
+                    <input type="hidden" name="id" value={invite.id} />
+                    <ConfirmSubmitButton
+                      message="¿Eliminar definitivamente este enlace y su captura? Esta acción no se puede deshacer y el enlace dejará de funcionar."
+                      className="font-bold text-red-700 hover:underline"
+                    >
+                      Eliminar enlace
                     </ConfirmSubmitButton>
                   </form>
                 )}

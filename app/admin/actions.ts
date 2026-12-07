@@ -497,6 +497,30 @@ export async function revokeInvite(form: FormData) {
   redirect(`/admin/invitaciones?${error ? "error=invite_create" : "success=invite_revoked"}`);
 }
 
+export async function deleteUnusedInvite(form: FormData) {
+  const context = await adminContext(true);
+  if (!context) redirect("/admin?error=access");
+  const id = String(form.get("id") || "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) redirect("/admin/invitaciones?error=invite_delete");
+
+  const { data: receiptPath, error } = await context.client.rpc("admin_delete_registration_invite", { p_id: id });
+  if (error) {
+    redirect(`/admin/invitaciones?error=${error.message.includes("invite_used") ? "invite_used" : "invite_delete"}`);
+  }
+
+  let receiptPending = false;
+  if (receiptPath) {
+    const service = serviceClient();
+    if (!service) receiptPending = true;
+    else {
+      const { error: storageError } = await service.storage.from("registration-receipts").remove([receiptPath]);
+      receiptPending = Boolean(storageError);
+    }
+  }
+  revalidatePath("/admin/invitaciones");
+  redirect(`/admin/invitaciones?success=${receiptPending ? "invite_deleted_receipt_pending" : "invite_deleted"}`);
+}
+
 // ─── Eliminar inscripciones y cuentas (solo cuenta maestra) ──────────────────
 
 /** Borra la inscripción (con abonos, historial e ingresos) y los comprobantes que ya nadie usa. */

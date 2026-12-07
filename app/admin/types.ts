@@ -104,6 +104,8 @@ export const errorMessages: Record<string, string> = {
     "Revisa la invitación: nombre, detalle, abono entre S/ 50 y el precio del plan, de 1 a 20 cupos y una fecha de vencimiento futura.",
   invite_receipt: "Sube la captura del pago (JPG, PNG o WebP, hasta 3,5 MB).",
   invite_create: "No se pudo guardar la invitación. Inténtalo de nuevo.",
+  invite_delete: "No se pudo eliminar el enlace. Inténtalo de nuevo.",
+  invite_used: "Este enlace ya se usó en una inscripción y debe conservarse en el historial.",
   delete_registration: "No se pudo eliminar la inscripción.",
   delete_account: "No se pudo eliminar la cuenta.",
   delete_account_admin: "Esa cuenta es del equipo administrador: retírale el acceso desde Equipo.",
@@ -127,6 +129,8 @@ export const successMessages: Record<string, string> = {
   removed: "Acceso de administrador retirado.",
   invite: "Invitación creada. Copia el enlace y envíalo.",
   invite_revoked: "Invitación desactivada. El enlace ya no sirve.",
+  invite_deleted: "Enlace eliminado definitivamente.",
+  invite_deleted_receipt_pending: "Enlace eliminado. No se pudo borrar su captura; avisa al equipo para revisarla.",
   registration_deleted: "Inscripción eliminada.",
   account_deleted: "Cuenta eliminada.",
 };
