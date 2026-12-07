@@ -5,4 +5,4 @@ export function isInviteToken(value: unknown): value is string {
 }
 
 export type InviteState = "open" | "full" | "expired" | "revoked" | "wrong_account";
-export type InviteInfo = { plan: "preventa" | "regular"; amount: number; slotsLeft: number; state: InviteState; kind: "paid" | "registration_only" };
+export type InviteInfo = { plan: "preventa" | "regular"; amount: number; slotsLeft: number; state: InviteState; kind: "paid" | "registration_only"; firstName: string | null; lastName: string | null };

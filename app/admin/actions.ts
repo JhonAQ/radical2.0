@@ -423,9 +423,10 @@ const receiptTypes: Record<string, string> = { "image/jpeg": "jpg", "image/png":
 export async function createInvite(form: FormData) {
   const context = await adminContext(true);
   if (!context) redirect("/admin?error=access");
-  const label = String(form.get("label") || "").trim().slice(0, 100);
+  const firstName = String(form.get("first_name") || "").trim().slice(0, 100);
+  const lastName = String(form.get("last_name") || "").trim().slice(0, 100);
+  const label = `${firstName} ${lastName}`.trim() || "Enlace personal";
   const note = String(form.get("note") || "").trim().slice(0, 500);
-  const email = String(form.get("email") || "").trim().toLowerCase();
   const kind = String(form.get("kind") || "");
   const plan = String(form.get("plan") || "");
   const amount = Number(form.get("amount"));
@@ -433,8 +434,7 @@ export async function createInvite(form: FormData) {
   const receipt = form.get("receipt");
   const price = plan === "preventa" ? 200 : plan === "regular" ? 250 : 0;
   if (
-    !label || !note || !price ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+    !note || !price ||
     !["paid", "registration_only"].includes(kind) ||
     (kind === "paid" && (!Number.isInteger(amount) || amount < 50 || amount > price))
   )
@@ -461,9 +461,10 @@ export async function createInvite(form: FormData) {
     .insert({
       token,
       label,
+      first_name: firstName || null,
+      last_name: lastName || null,
       note,
       kind,
-      recipient_email: email,
       one_use: true,
       plan,
       amount_per_person: kind === "paid" ? amount : 0,

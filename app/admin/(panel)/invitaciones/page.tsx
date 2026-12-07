@@ -63,8 +63,8 @@ export default async function InvitacionesPage({
     <div className="max-w-3xl space-y-4 lg:space-y-6">
       <PageHeader
         title="Enlaces para registros externos"
-        description="Crea un enlace personal para quien se inscribió o pagó fuera de la web. Solo funciona con el correo indicado y se usa una vez. La persona completa sus datos con su cuenta de Google."
-        mobileDescription="Un enlace por persona, ligado a su correo y válido para un solo registro."
+        description="Crea un enlace para quien se inscribió o pagó fuera de la web. Envíalo directamente: la persona entrará con Google y completará sus datos. Cada enlace nuevo sirve para una sola inscripción."
+        mobileDescription="Envíale un enlace personal; completará sus datos y solo podrá usarlo una vez."
       />
       <FlashMessage error={params.error} success={params.success} />
 
@@ -74,10 +74,17 @@ export default async function InvitacionesPage({
           <div className="grid gap-4 sm:grid-cols-2">
             <InvitePaymentFields />
           </div>
-          <label className="block text-sm font-semibold text-[#082e39]">
-            Nombre de la persona
-            <input name="label" required maxLength={100} placeholder="María Quispe" className={`${adminInputClass} mt-2`} />
-          </label>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block text-sm font-semibold text-[#082e39]">
+              Nombres (opcional)
+              <input name="first_name" maxLength={100} autoComplete="off" placeholder="María" className={`${adminInputClass} mt-2`} />
+            </label>
+            <label className="block text-sm font-semibold text-[#082e39]">
+              Apellidos (opcional)
+              <input name="last_name" maxLength={100} autoComplete="off" placeholder="Quispe" className={`${adminInputClass} mt-2`} />
+            </label>
+            <p className="text-xs text-[#49676c] sm:col-span-2">Puedes escribir ambos, solo uno o dejarlos vacíos. Aparecerán en el formulario y la persona podrá corregirlos.</p>
+          </div>
           <label className="block text-sm font-semibold text-[#082e39]">
             Nota interna del caso
             <textarea

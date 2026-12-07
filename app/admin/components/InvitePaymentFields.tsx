@@ -15,10 +15,6 @@ export function InvitePaymentFields() {
           <option value="registration_only">Se inscribió fuera, aún no pagó</option>
         </select>
       </label>
-      <label className="block text-sm font-semibold text-[#082e39]">Correo de la persona
-        <input name="email" type="email" required maxLength={254} autoComplete="email" placeholder="persona@correo.com" className={`${adminInputClass} mt-2`} />
-        <span className="mt-1 block text-xs font-normal text-slate-500">Debe entrar con este mismo correo de Google.</span>
-      </label>
       {kind === "paid" && (
         <>
           <label className="block text-sm font-semibold text-[#082e39]">

@@ -48,14 +48,14 @@ export default async function RegistrationPage({ searchParams }: {
     .maybeSingle();
   const preventaDeadline = settings?.preventa_deadline ?? "2026-12-16T00:00:00-05:00";
 
-  // Invitación con pago ya recibido (llega por /invitacion/<código>, que deja el código en una cookie).
+  // El enlace guarda su código en una cookie durante el inicio de sesión.
   const inviteToken = cookieStore.get(INVITE_COOKIE)?.value;
   let invite: InviteInfo | null = null;
   if (isInviteToken(inviteToken)) {
     const { data } = await supabase.rpc("get_registration_invite", { p_token: inviteToken });
     const row = Array.isArray(data) ? data[0] : null;
     if (row && (row.plan === "preventa" || row.plan === "regular")) {
-      invite = { plan: row.plan, amount: row.amount_per_person, slotsLeft: row.slots_left, state: row.state as InviteInfo["state"], kind: row.kind === "registration_only" ? "registration_only" : "paid" };
+      invite = { plan: row.plan, amount: row.amount_per_person, slotsLeft: row.slots_left, state: row.state as InviteInfo["state"], kind: row.kind === "registration_only" ? "registration_only" : "paid", firstName: row.first_name, lastName: row.last_name };
     }
   }
   if (invite && invite.state !== "open") {
@@ -79,5 +79,5 @@ export default async function RegistrationPage({ searchParams }: {
 
   const { plan } = await searchParams;
   const selectedPlan = typeof plan === "string" && (plan === "preventa" || plan === "regular") ? plan : null;
-  return <RegistrationFlow preventaDeadline={preventaDeadline} initialPlan={selectedPlan} userId={user.id} userEmail={user.email ?? ""} avatarUrl={avatarUrl} initialFirstName={firstName} initialLastName={lastName} invite={invite} />;
+  return <RegistrationFlow preventaDeadline={preventaDeadline} initialPlan={selectedPlan} userId={user.id} userEmail={user.email ?? ""} avatarUrl={avatarUrl} initialFirstName={invite ? invite.firstName ?? "" : firstName} initialLastName={invite ? invite.lastName ?? "" : lastName} invite={invite} />;
 }

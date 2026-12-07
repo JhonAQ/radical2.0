@@ -21,7 +21,7 @@ import "./RegistrationFlow.css";
 type PlanId = "preventa" | "regular";
 type Participant = { firstName: string; lastName: string; document: string; birthDate: string; gender: string };
 type Contact = { phone: string; email: string; emergencyName: string; emergencyRelation: string; emergencyPhone: string };
-type RegistrationDraft = { version: 1; step: number; plan: PlanId | null; participant: Participant; contact: Contact; payment: "reserve" | "full"; reserveAmount: number; receiptName: string; consent: boolean };
+type RegistrationDraft = { version: 1; inviteContext?: string | null; step: number; plan: PlanId | null; participant: Participant; contact: Contact; payment: "reserve" | "full"; reserveAmount: number; receiptName: string; consent: boolean };
 const registrationDraftDatabase = "radical-registration-drafts";
 const registrationDraftStore = "files";
 
@@ -210,6 +210,7 @@ const inviteErrors: Record<Exclude<RedeemResult, { ok: true }>["error"], string>
 };
 
 export function RegistrationFlow({ preventaDeadline, initialPlan, userId, userEmail, avatarUrl, initialFirstName, initialLastName, invite = null }: { preventaDeadline: string; initialPlan: PlanId | null; userId: string; userEmail: string; avatarUrl: string | null; initialFirstName: string; initialLastName: string; invite?: InviteInfo | null }) {
+  const inviteContext = invite ? JSON.stringify([invite.plan, invite.amount, invite.kind, invite.firstName, invite.lastName]) : null;
   const [step, setStep] = useState(0);
   const [whatsappGroupUrl, setWhatsappGroupUrl] = useState<string | null>(null);
   const [draftReady, setDraftReady] = useState(false);
@@ -318,7 +319,7 @@ export function RegistrationFlow({ preventaDeadline, initialPlan, userId, userEm
         const saved = window.localStorage.getItem(`radical-registration-draft:v1:${userId}`);
         if (saved) {
           const draft = JSON.parse(saved) as Partial<RegistrationDraft>;
-          if (draft.version === 1) {
+          if (draft.version === 1 && (draft.inviteContext ?? null) === inviteContext) {
             if (Number.isInteger(draft.step) && (draft.step ?? -1) >= 0 && (draft.step ?? 6) <= 5) setStep(Math.min(draft.step!, 4));
             if (!invite && (draft.plan === null || draft.plan === "preventa" || draft.plan === "regular")) setPlan(draft.plan === "preventa" && Number.isFinite(preventaDeadlineMs) && Date.now() >= preventaDeadlineMs ? "regular" : draft.plan);
             if (draft.participant && Object.values(draft.participant).every((value) => typeof value === "string")) setParticipant(draft.participant);
@@ -347,17 +348,17 @@ export function RegistrationFlow({ preventaDeadline, initialPlan, userId, userEm
     void restoreDraft();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- la invitación no cambia durante la sesión
-  }, [userEmail, userId, preventaDeadlineMs]);
+  }, [userEmail, userId, preventaDeadlineMs, inviteContext]);
 
   useEffect(() => {
     if (!draftReady || registrationStatus) return;
-    const draft: RegistrationDraft = { version: 1, step, plan, participant, contact: { ...contact, email: userEmail }, payment, reserveAmount, receiptName, consent };
+    const draft: RegistrationDraft = { version: 1, inviteContext, step, plan, participant, contact: { ...contact, email: userEmail }, payment, reserveAmount, receiptName, consent };
     try {
       window.localStorage.setItem(`radical-registration-draft:v1:${userId}`, JSON.stringify(draft));
     } catch {
       // El formulario conserva su estado aunque el navegador no permita guardar más datos.
     }
-  }, [consent, contact, draftReady, participant, payment, plan, receiptName, registrationStatus, reserveAmount, step, userEmail, userId]);
+  }, [consent, contact, draftReady, inviteContext, participant, payment, plan, receiptName, registrationStatus, reserveAmount, step, userEmail, userId]);
 
   useEffect(() => {
     if (!draftReady) return;

@@ -160,6 +160,8 @@ export type Database = {
       registration_invites: {
         Row: {
           amount_per_person: number
+          first_name: string | null
+          last_name: string | null
           kind: string
           recipient_email: string | null
           one_use: boolean
@@ -178,6 +180,8 @@ export type Database = {
         }
         Insert: {
           amount_per_person: number
+          first_name?: string | null
+          last_name?: string | null
           kind?: string
           recipient_email?: string | null
           one_use?: boolean
@@ -196,6 +200,8 @@ export type Database = {
         }
         Update: {
           amount_per_person?: number
+          first_name?: string | null
+          last_name?: string | null
           kind?: string
           recipient_email?: string | null
           one_use?: boolean
@@ -482,6 +488,8 @@ export type Database = {
         Args: { p_token: string }
         Returns: {
           amount_per_person: number
+          first_name: string | null
+          last_name: string | null
           kind: string
           plan: string
           slots_left: number
