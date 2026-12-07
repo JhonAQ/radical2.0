@@ -51,15 +51,21 @@ export default async function RegistrationPage({ searchParams }: {
   // El enlace guarda su código en una cookie durante el inicio de sesión.
   const inviteToken = cookieStore.get(INVITE_COOKIE)?.value;
   let invite: InviteInfo | null = null;
+  let inviteLookupFailed = false;
   if (isInviteToken(inviteToken)) {
-    const { data } = await supabase.rpc("get_registration_invite", { p_token: inviteToken });
+    const { data, error } = await supabase.rpc("get_registration_invite", { p_token: inviteToken });
+    inviteLookupFailed = !!error;
     const row = Array.isArray(data) ? data[0] : null;
     if (row && (row.plan === "preventa" || row.plan === "regular")) {
       invite = { plan: row.plan, amount: row.amount_per_person, slotsLeft: row.slots_left, state: row.state as InviteInfo["state"], kind: row.kind === "registration_only" ? "registration_only" : "paid", firstName: row.first_name, lastName: row.last_name };
     }
   }
-  if (invite && invite.state !== "open") {
-    const reason = invite.state === "wrong_account"
+  if (inviteToken && invite?.state !== "open") {
+    const reason = inviteLookupFailed
+      ? "No pudimos verificar el enlace. Recarga la página para intentarlo otra vez."
+      : !invite
+      ? "Este enlace ya no existe. Pide uno nuevo si necesitas completar un registro externo."
+      : invite.state === "wrong_account"
       ? "Este enlace corresponde a otro correo. Entra con la cuenta de Google indicada por el equipo."
       : invite.state === "full"
       ? "Este enlace ya fue utilizado o se agotaron sus cupos."

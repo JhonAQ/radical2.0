@@ -2,7 +2,7 @@ import { cookies, headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
-import { createInvite, deleteUnusedInvite, revokeInvite } from "../../actions";
+import { createInvite, deleteInvite, reactivateInvite, revokeInvite } from "../../actions";
 import { adminButtonClass, adminInputClass } from "../../types";
 import { FlashMessage } from "../../components/FlashMessage";
 import { PendingFieldset } from "../../components/PendingFieldset";
@@ -37,7 +37,7 @@ export default async function InvitacionesPage({
   const proto = head.get("x-forwarded-proto") || (host.startsWith("localhost") ? "http" : "https");
   const origin = `${proto}://${host}`;
 
-  const [{ data: invites }, { data: used }] = await Promise.all([
+  const [{ data: invites }, { data: used, error: usedError }] = await Promise.all([
     client
       .from("registration_invites")
       .select("id,token,label,note,plan,amount_per_person,slots,receipt_path,expires_at,revoked_at,created_at,kind,recipient_email,one_use,consumed_at")
@@ -123,7 +123,8 @@ export default async function InvitacionesPage({
         {(invites ?? []).map((invite) => {
           const people = byInvite.get(invite.id) ?? [];
           const expired = isPast(invite.expires_at);
-          const state = invite.revoked_at ? "Desactivado" : expired ? "Vencido" : invite.consumed_at || people.length >= invite.slots ? "Usado" : "Activo";
+          const full = !!invite.consumed_at || people.length >= invite.slots;
+          const state = invite.revoked_at ? "Desactivado" : full ? "Usado" : expired ? "Vencido" : "Activo";
           const active = state === "Activo";
           const url = `${origin}/invitacion/${invite.token}`;
           return (
@@ -171,7 +172,7 @@ export default async function InvitacionesPage({
                     Ver captura del pago
                   </a>
                 )}
-                {!invite.revoked_at && (
+                {active && (
                   <form action={revokeInvite}>
                     <input type="hidden" name="id" value={invite.id} />
                     <ConfirmSubmitButton
@@ -182,11 +183,11 @@ export default async function InvitacionesPage({
                     </ConfirmSubmitButton>
                   </form>
                 )}
-                {people.length === 0 && !invite.consumed_at && (
-                  <form action={deleteUnusedInvite}>
+                {!usedError && people.length === 0 && (
+                  <form action={deleteInvite}>
                     <input type="hidden" name="id" value={invite.id} />
                     <ConfirmSubmitButton
-                      message="¿Eliminar definitivamente este enlace y su captura? Esta acción no se puede deshacer y el enlace dejará de funcionar."
+                      message={`¿Eliminar definitivamente el enlace «${invite.label}»? Dejará de funcionar y esta acción no se puede deshacer.`}
                       className="font-bold text-red-700 hover:underline"
                     >
                       Eliminar enlace
@@ -194,6 +195,18 @@ export default async function InvitacionesPage({
                   </form>
                 )}
               </div>
+              {!usedError && state === "Vencido" && (
+                <form action={reactivateInvite} className="mt-4 border-t border-[#e2e8e4] pt-3">
+                  <PendingFieldset className="flex flex-wrap items-end gap-x-3 gap-y-2">
+                    <input type="hidden" name="id" value={invite.id} />
+                    <label className="text-xs font-semibold text-[#082e39]">
+                      Nueva fecha de vencimiento
+                      <input name="expires" type="date" required className={`${adminInputClass} mt-1 block`} />
+                    </label>
+                    <button className={adminButtonClass}>Reactivar enlace</button>
+                  </PendingFieldset>
+                </form>
+              )}
             </article>
           );
         })}

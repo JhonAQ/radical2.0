@@ -464,6 +464,10 @@ export type Database = {
       }
       admin_delete_registration: { Args: { p_id: string }; Returns: string[] }
       admin_delete_registration_invite: { Args: { p_id: string }; Returns: string | null }
+      admin_reactivate_registration_invite: {
+        Args: { p_id: string; p_expires_at: string }
+        Returns: undefined
+      }
       admin_register_cash_payment: {
         Args: { p_amount: number; p_note?: string; p_registration_id: string }
         Returns: undefined

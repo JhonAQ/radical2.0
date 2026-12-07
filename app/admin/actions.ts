@@ -497,7 +497,29 @@ export async function revokeInvite(form: FormData) {
   redirect(`/admin/invitaciones?${error ? "error=invite_create" : "success=invite_revoked"}`);
 }
 
-export async function deleteUnusedInvite(form: FormData) {
+export async function reactivateInvite(form: FormData) {
+  const context = await adminContext(true);
+  if (!context) redirect("/admin?error=access");
+  const id = String(form.get("id") || "");
+  const day = String(form.get("expires") || "");
+  const expires = new Date(`${day}T23:59:59-05:00`);
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !/^\d{4}-\d{2}-\d{2}$/.test(day)
+    || !Number.isFinite(expires.getTime()) || expires.getTime() <= Date.now()
+    || new Date(expires.getTime() - 5 * 60 * 60 * 1000).toISOString().slice(0, 10) !== day) {
+    redirect("/admin/invitaciones?error=invite_reactivate_date");
+  }
+  const { error } = await context.client.rpc("admin_reactivate_registration_invite", {
+    p_id: id,
+    p_expires_at: expires.toISOString(),
+  });
+  if (error) {
+    redirect(`/admin/invitaciones?error=${error.message.includes("invite_full") ? "invite_full" : "invite_reactivate"}`);
+  }
+  revalidatePath("/admin/invitaciones");
+  redirect(`/admin/invitaciones?success=invite_reactivated&nuevo=${id}`);
+}
+
+export async function deleteInvite(form: FormData) {
   const context = await adminContext(true);
   if (!context) redirect("/admin?error=access");
   const id = String(form.get("id") || "");
