@@ -416,7 +416,7 @@ export async function updateCampSettings(form: FormData) {
   redirect("/admin/configuracion?success=settings");
 }
 
-// ─── Invitaciones con pago ya recibido (solo cuenta maestra) ─────────────────
+// ─── Enlaces individuales para registros externos (solo cuenta maestra) ─────
 
 const receiptTypes: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
@@ -425,30 +425,35 @@ export async function createInvite(form: FormData) {
   if (!context) redirect("/admin?error=access");
   const label = String(form.get("label") || "").trim().slice(0, 100);
   const note = String(form.get("note") || "").trim().slice(0, 500);
+  const email = String(form.get("email") || "").trim().toLowerCase();
+  const kind = String(form.get("kind") || "");
   const plan = String(form.get("plan") || "");
   const amount = Number(form.get("amount"));
-  const slots = Number(form.get("slots"));
   const expiresRaw = String(form.get("expires") || "");
   const receipt = form.get("receipt");
   const price = plan === "preventa" ? 200 : plan === "regular" ? 250 : 0;
   if (
     !label || !note || !price ||
-    !Number.isInteger(amount) || amount < 50 || amount > price ||
-    !Number.isInteger(slots) || slots < 1 || slots > 20
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+    !["paid", "registration_only"].includes(kind) ||
+    (kind === "paid" && (!Number.isInteger(amount) || amount < 50 || amount > price))
   )
     redirect("/admin/invitaciones?error=invite_input");
   // Vence al final del día elegido (hora de Lima).
   const expires = /^\d{4}-\d{2}-\d{2}$/.test(expiresRaw) ? new Date(`${expiresRaw}T23:59:59-05:00`) : null;
   if (expires && (Number.isNaN(expires.getTime()) || expires.getTime() <= Date.now()))
     redirect("/admin/invitaciones?error=invite_input");
-  if (!(receipt instanceof File) || !receiptTypes[receipt.type] || receipt.size === 0 || receipt.size > 3.5 * 1024 * 1024)
+  if (kind === "paid" && (!(receipt instanceof File) || !receiptTypes[receipt.type] || receipt.size === 0 || receipt.size > 3.5 * 1024 * 1024))
     redirect("/admin/invitaciones?error=invite_receipt");
 
-  const path = `${context.user.id}/invitacion-${crypto.randomUUID()}.${receiptTypes[receipt.type]}`;
-  const { error: uploadError } = await context.client.storage
-    .from("registration-receipts")
-    .upload(path, receipt, { contentType: receipt.type });
-  if (uploadError) redirect("/admin/invitaciones?error=invite_receipt");
+  let path: string | null = null;
+  if (kind === "paid" && receipt instanceof File) {
+    path = `${context.user.id}/invitacion-${crypto.randomUUID()}.${receiptTypes[receipt.type]}`;
+    const { error: uploadError } = await context.client.storage
+      .from("registration-receipts")
+      .upload(path, receipt, { contentType: receipt.type });
+    if (uploadError) redirect("/admin/invitaciones?error=invite_receipt");
+  }
 
   const token = Buffer.from(crypto.getRandomValues(new Uint8Array(18))).toString("base64url");
   const { data, error } = await context.client
@@ -457,9 +462,12 @@ export async function createInvite(form: FormData) {
       token,
       label,
       note,
+      kind,
+      recipient_email: email,
+      one_use: true,
       plan,
-      amount_per_person: amount,
-      slots,
+      amount_per_person: kind === "paid" ? amount : 0,
+      slots: 1,
       receipt_path: path,
       expires_at: expires ? expires.toISOString() : null,
       created_by: context.user.id,
@@ -467,7 +475,7 @@ export async function createInvite(form: FormData) {
     .select("id")
     .single();
   if (error || !data) {
-    await context.client.storage.from("registration-receipts").remove([path]);
+    if (path) await context.client.storage.from("registration-receipts").remove([path]);
     redirect("/admin/invitaciones?error=invite_create");
   }
   revalidatePath("/admin/invitaciones");

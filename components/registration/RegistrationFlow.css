@@ -1025,3 +1025,17 @@
 .registration-invite-paid strong{display:block;font-size:17px;font-weight:900;color:#0b2d36}
 .registration-invite-paid p{margin-top:8px;color:#5c7374;font-size:13px;line-height:1.6}
 .registration-invite-paid p b{color:#0b2d36}
+
+.registration-form textarea.registration-health-input {
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+  border: 1.5px solid #b9c8c4;
+  border-radius: 11px;
+  background: #fffdf7;
+  padding: 10px 12px;
+}
+.registration-form textarea.registration-health-input:focus {
+  border-color: #00aeb8;
+  outline: 2px solid #00aeb829;
+}

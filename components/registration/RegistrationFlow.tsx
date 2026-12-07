@@ -13,6 +13,9 @@ import { preventaDates } from "@/utils/preventa";
 import type { InviteInfo } from "@/utils/invite";
 import { redeemInvite, type RedeemResult } from "@/app/inscripcion/actions";
 
+import { HealthQuestion } from "./HealthQuestion";
+import { emptyHealth, healthAnswers, healthDetailsLimit, healthRpcFields } from "@/utils/registration-health";
+
 import "./RegistrationFlow.css";
 
 type PlanId = "preventa" | "regular";
@@ -197,8 +200,9 @@ function RegistrationProgress({ currentStep, className }: { currentStep: number;
 
 const inviteErrors: Record<Exclude<RedeemResult, { ok: true }>["error"], string> = {
   invite: "Tu enlace de invitación ya no es válido. Pide uno nuevo a quien te lo envió.",
-  full: "Ya se usaron todos los cupos de tu enlace de invitación. Escríbele a quien te lo envió.",
+  full: "Este enlace ya fue utilizado. Escríbele a quien te lo envió si necesitas otro.",
   closed: "Tu enlace de invitación venció o fue desactivado. Escríbele a quien te lo envió.",
+  wrong_account: "Este enlace corresponde a otro correo. Entra con la cuenta de Google indicada por el equipo.",
   registered: "Esta cuenta ya tiene una inscripción.",
   document: "Ese documento ya tiene una inscripción. Si es tuyo, entra con la cuenta con la que te inscribiste.",
   data: "Revisa tus datos: documento de 6 a 12 caracteres, fecha de nacimiento y teléfonos válidos.",
@@ -213,6 +217,7 @@ export function RegistrationFlow({ preventaDeadline, initialPlan, userId, userEm
   const navigationTimer = useRef<number | null>(null);
   const [plan, setPlan] = useState<PlanId | null>(() => invite ? invite.plan : Number.isFinite(Date.parse(preventaDeadline)) && Date.now() >= Date.parse(preventaDeadline) && (initialPlan ?? "preventa") === "preventa" ? "regular" : initialPlan ?? "preventa");
   const [participant, setParticipant] = useState<Participant>({ firstName: initialFirstName, lastName: initialLastName, document: "", birthDate: "", gender: "" });
+  const [health, setHealth] = useState(emptyHealth);
   const [contact, setContact] = useState<Contact>({ phone: "", email: userEmail, emergencyName: "", emergencyRelation: "", emergencyPhone: "" });
   const [payment, setPayment] = useState<"reserve" | "full">("reserve");
   const [reserveAmount, setReserveAmount] = useState(50);
@@ -244,6 +249,7 @@ export function RegistrationFlow({ preventaDeadline, initialPlan, userId, userEm
   const amount = invite ? invite.amount : payment === "reserve" ? Math.min(reserveAmount, selected?.price ?? reserveAmount) : selected?.price ?? 0;
   const remaining = selected ? selected.price - amount : 0;
   const dataComplete = Object.values(participant).every((value) => value.trim()) && /^[a-zA-Z0-9]{6,12}$/.test(participant.document.replace(/\s/g, "")) && !Number.isNaN(Date.parse(participant.birthDate)) && (!isMinor || permitAck);
+  const healthValid = health.answer !== "yes" || (health.details.trim().length > 0 && health.details.trim().length <= healthDetailsLimit);
   const contactComplete = Object.values(contact).every((value) => value.trim()) && /^\d{9,15}$/.test(contact.phone.replace(/[\s+()-]/g, "")) && /^\d{9,15}$/.test(contact.emergencyPhone.replace(/[\s+()-]/g, ""));
   const showStepErrors = validationStep === step;
   const participantErrors: Partial<Record<keyof Participant, string>> = showStepErrors && step === 1 ? {
@@ -454,7 +460,7 @@ export function RegistrationFlow({ preventaDeadline, initialPlan, userId, userEm
         return;
       }
     }
-    if (step === 2 && !contactComplete) {
+    if (step === 2 && (!contactComplete || !healthValid)) {
       setValidationStep(step);
       return;
     }
@@ -470,14 +476,14 @@ export function RegistrationFlow({ preventaDeadline, initialPlan, userId, userEm
       const invalidDate = Boolean(participant.birthDate) && Date.parse(participant.birthDate) >= Date.now();
       if (!plan || !selected) { setStep(0); setValidationStep(0); return; }
       if (!dataComplete || invalidDate) { setBirthDateInvalid(invalidDate); setStep(1); setValidationStep(1); return; }
-      if (!contactComplete) { setStep(2); setValidationStep(2); return; }
+      if (!contactComplete || !healthValid) { setStep(2); setValidationStep(2); return; }
       if (invite) {
         if (submitLock.current) return;
         submitLock.current = true;
         setSubmitting(true);
         setSubmitError("");
         try {
-          const result = await redeemInvite({ firstName: participant.firstName.trim(), lastName: participant.lastName.trim(), document: participant.document.replace(/\s/g, ""), birthDate: participant.birthDate, gender: participant.gender, phone: contact.phone.trim(), emergencyName: contact.emergencyName.trim(), emergencyRelation: contact.emergencyRelation, emergencyPhone: contact.emergencyPhone.trim() });
+          const result = await redeemInvite({ firstName: participant.firstName.trim(), lastName: participant.lastName.trim(), document: participant.document.replace(/\s/g, ""), birthDate: participant.birthDate, gender: participant.gender, phone: contact.phone.trim(), emergencyName: contact.emergencyName.trim(), emergencyRelation: contact.emergencyRelation, emergencyPhone: contact.emergencyPhone.trim(), health });
           if (!result.ok) {
             setSubmitError(inviteErrors[result.error]);
             return;
@@ -512,7 +518,7 @@ export function RegistrationFlow({ preventaDeadline, initialPlan, userId, userEm
         setSubmitError("No pudimos subir tu comprobante. Comprueba tu conexión e inténtalo otra vez.");
         return;
       }
-      const { data: created, error } = await supabase.from("registrations").insert({ user_id: userId, first_name: participant.firstName.trim(), last_name: participant.lastName.trim(), document: participant.document.replace(/\s/g, ""), birth_date: participant.birthDate, gender: participant.gender, phone: contact.phone.trim(), email: userEmail, emergency_name: contact.emergencyName.trim(), emergency_relation: contact.emergencyRelation, emergency_phone: contact.emergencyPhone.trim(), plan, price: selected.price, amount, payment_type: payment, receipt_path: path }).select("id").single();
+      const { data: created, error } = await supabase.rpc("create_registration_with_health", { p_registration: { first_name: participant.firstName.trim(), last_name: participant.lastName.trim(), document: participant.document.replace(/\s/g, ""), birth_date: participant.birthDate, gender: participant.gender, phone: contact.phone.trim(), email: userEmail, emergency_name: contact.emergencyName.trim(), emergency_relation: contact.emergencyRelation, emergency_phone: contact.emergencyPhone.trim(), plan, price: selected.price, amount, payment_type: payment, receipt_path: path }, ...healthRpcFields(health) });
       if (error) {
         await supabase.storage.from("registration-receipts").remove([path]);
         if (error.code === "23505" && error.message.includes("document")) {
@@ -534,7 +540,7 @@ export function RegistrationFlow({ preventaDeadline, initialPlan, userId, userEm
         setRegistrationId(existing.id);
       } else {
         setRegistrationStatus("pending");
-        setRegistrationId(created.id);
+        setRegistrationId(created);
       }
       clearLocalDraft(userId);
       setStep(5);
@@ -658,14 +664,20 @@ export function RegistrationFlow({ preventaDeadline, initialPlan, userId, userEm
                   <label className={`${contactErrors.phone ? "registration-field-invalid" : ""}`}><span className="registration-field-label"><Phone /> Número de WhatsApp</span><input aria-required="true" aria-invalid={contactErrors.phone ? true : undefined} aria-describedby={contactErrors.phone ? "participant-phone-error" : undefined} type="tel" autoComplete="tel" value={contact.phone} onChange={(e) => updateContact("phone", e.target.value)} placeholder="+51 987 654 321" /><FieldValidationMessage id="participant-phone-error" message={contactErrors.phone} /></label>
                 </div>
                 <div className="registration-emergency"><h2>Contacto de emergencia</h2><div className="registration-form-grid"><label className={contactErrors.emergencyName ? "registration-field-invalid" : ""}><span className="registration-field-label"><UserRound /> Nombre completo</span><input aria-required="true" aria-invalid={contactErrors.emergencyName ? true : undefined} aria-describedby={contactErrors.emergencyName ? "emergency-name-error" : undefined} autoComplete="off" value={contact.emergencyName} onChange={(e) => updateContact("emergencyName", e.target.value)} placeholder="Nombre y apellidos" /><FieldValidationMessage id="emergency-name-error" message={contactErrors.emergencyName} /></label><label className={contactErrors.emergencyRelation ? "registration-field-invalid" : ""}><span className="registration-field-label"><UsersRound /> Parentesco</span><select aria-required="true" aria-invalid={contactErrors.emergencyRelation ? true : undefined} aria-describedby={contactErrors.emergencyRelation ? "emergency-relation-error" : undefined} value={contact.emergencyRelation} onChange={(e) => updateContact("emergencyRelation", e.target.value)}><option value="">Selecciona</option><option>Madre</option><option>Padre</option><option>Familiar</option><option>Apoderado</option><option>Otro</option></select><FieldValidationMessage id="emergency-relation-error" message={contactErrors.emergencyRelation} /></label><label className={`registration-field-wide ${contactErrors.emergencyPhone ? "registration-field-invalid" : ""}`}><span className="registration-field-label"><Phone /> Celular de emergencia</span><input aria-required="true" aria-invalid={contactErrors.emergencyPhone ? true : undefined} aria-describedby={contactErrors.emergencyPhone ? "emergency-phone-error" : undefined} type="tel" value={contact.emergencyPhone} onChange={(e) => updateContact("emergencyPhone", e.target.value)} placeholder="+51 987 987 654" /><FieldValidationMessage id="emergency-phone-error" message={contactErrors.emergencyPhone} /></label></div></div>
+                <div className="registration-emergency">
+                  <HealthQuestion initial={health} onChange={setHealth} fieldClassName="registration-health-input" />
+                  {validationStep === 2 && !healthValid && (
+                    <p className="registration-error" role="alert">Indica qué cuidados debemos tener en cuenta.</p>
+                  )}
+                </div>
               </form>}
 
               {step === 3 && invite && <div className="registration-review registration-invite-paid" role="status">
                 <span className="registration-invite-paid-icon"><CheckCircle2 size={28} aria-hidden /></span>
                 <div>
-                  <strong>Tu abono de S/{invite.amount} ya está registrado</strong>
-                  <p>El equipo recibió tu pago, así que no necesitas pagar ni subir comprobante. Al enviar el formulario tu inscripción queda aprobada.</p>
-                  {remaining > 0 && <p>Te quedará un saldo de <b>S/{remaining}</b>, que podrás pagar desde tu espacio cuando quieras.</p>}
+                  <strong>{invite.kind === "registration_only" ? "Tu inscripción externa fue confirmada" : `Tu abono de S/${invite.amount} ya está registrado`}</strong>
+                  <p>{invite.kind === "registration_only" ? "Completa tus datos sin pagar ahora ni subir comprobante. Tendrás el saldo completo pendiente en tu espacio." : "El equipo recibió tu pago, así que no necesitas pagar ni subir comprobante. Al enviar el formulario tu inscripción queda aprobada."}</p>
+                  {remaining > 0 && invite.kind === "paid" && <p>Te quedará un saldo de <b>S/{remaining}</b>, que podrás pagar desde tu espacio cuando quieras.</p>}
                 </div>
               </div>}
 
@@ -691,8 +703,14 @@ export function RegistrationFlow({ preventaDeadline, initialPlan, userId, userEm
                 <div className="registration-review-row"><span>Contacto</span><strong>{contact.phone}</strong></div>
                 <div className="registration-review-row"><span>Correo</span><strong>{contact.email}</strong></div>
                 <div className="registration-review-row"><span>Emergencia</span><strong>{contact.emergencyName} · {contact.emergencyRelation}<br />{contact.emergencyPhone}</strong></div>
+                {health.answer && (
+                  <div className="registration-review-row">
+                    <span>Salud y cuidados</span>
+                    <strong className="break-words">{health.answer === "yes" ? health.details.trim() : healthAnswers[health.answer]}</strong>
+                  </div>
+                )}
                 <div className="registration-review-row"><span>Plan</span><strong>{selected?.name} · S/{selected?.price}</strong></div>
-                <div className="registration-review-row"><span>Primer abono</span><strong>S/{amount}{invite ? " · ya pagado" : ""}</strong></div>
+                <div className="registration-review-row"><span>Primer abono</span><strong>S/{amount}{invite?.kind === "paid" ? " · ya pagado" : ""}</strong></div>
                 <div className="registration-review-row"><span>Saldo posterior</span><strong>S/{remaining}</strong></div>
                 <label className={`registration-consent ${showStepErrors && !consent ? "registration-field-invalid" : ""}`}><input type="checkbox" aria-invalid={showStepErrors && !consent ? true : undefined} aria-describedby={showStepErrors && !consent ? "consent-error" : undefined} checked={consent} onChange={(e) => setConsent(e.target.checked)} /><span>Revisé mis datos y autorizo su uso para gestionar mi inscripción.</span>{showStepErrors && !consent && <FieldValidationMessage id="consent-error" message="Confirma que revisaste la información." />}</label>
                 {submitError && <p className="registration-error" role="alert">{submitError}</p>}

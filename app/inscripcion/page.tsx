@@ -55,12 +55,14 @@ export default async function RegistrationPage({ searchParams }: {
     const { data } = await supabase.rpc("get_registration_invite", { p_token: inviteToken });
     const row = Array.isArray(data) ? data[0] : null;
     if (row && (row.plan === "preventa" || row.plan === "regular")) {
-      invite = { plan: row.plan, amount: row.amount_per_person, slotsLeft: row.slots_left, state: row.state as InviteInfo["state"] };
+      invite = { plan: row.plan, amount: row.amount_per_person, slotsLeft: row.slots_left, state: row.state as InviteInfo["state"], kind: row.kind === "registration_only" ? "registration_only" : "paid" };
     }
   }
   if (invite && invite.state !== "open") {
-    const reason = invite.state === "full"
-      ? "Ya se usaron todos los cupos de este enlace."
+    const reason = invite.state === "wrong_account"
+      ? "Este enlace corresponde a otro correo. Entra con la cuenta de Google indicada por el equipo."
+      : invite.state === "full"
+      ? "Este enlace ya fue utilizado o se agotaron sus cupos."
       : invite.state === "expired"
         ? "Este enlace ya venció."
         : "Este enlace fue desactivado.";
@@ -68,7 +70,7 @@ export default async function RegistrationPage({ searchParams }: {
       <main className="grid min-h-svh place-items-center bg-[#faf7ed] px-6 text-[#0b2d36]">
         <div className="w-full max-w-md text-center">
           <h1 className="text-2xl font-black">El enlace de invitación no está disponible</h1>
-          <p className="mt-3 text-sm leading-relaxed text-[#49676c]">{reason} Si ya pagaste, escríbele a quien te envió el enlace para que te ayude.</p>
+          <p className="mt-3 text-sm leading-relaxed text-[#49676c]">{reason} Si necesitas ayuda, escríbele a quien te envió el enlace.</p>
           <Link href="/invitacion/salir" className="mt-6 flex min-h-12 items-center justify-center rounded-xl bg-[#ffc629] px-5 font-bold">Inscribirme de forma normal</Link>
         </div>
       </main>

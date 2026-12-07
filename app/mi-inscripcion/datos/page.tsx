@@ -3,6 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { createClient } from "@/utils/supabase/server";
+import { HealthQuestion } from "@/components/registration/HealthQuestion";
+import { readHealth } from "@/utils/registration-health";
 import { updateMyData } from "../actions";
 
 export const metadata = {
@@ -34,6 +36,10 @@ export default async function MisDatosPage({
     .eq("user_id", user.id)
     .maybeSingle();
   if (!r) redirect("/inscripcion");
+
+  const { data: health, error: healthError } = await supabase
+    .from("registration_health").select("answer,details").eq("registration_id", r.id).maybeSingle();
+  if (healthError) throw new Error("No se pudieron cargar los datos de salud.");
 
   return (
     <div className="mi-inscripcion-card space-y-5">
@@ -105,6 +111,9 @@ export default async function MisDatosPage({
           Celular de emergencia
           <input className={input} name="emergency_phone" type="tel" defaultValue={r.emergency_phone} required minLength={9} maxLength={25} />
         </label>
+        <div className="rounded-xl bg-[#f1f5f4] p-4 sm:col-span-2">
+          <HealthQuestion initial={readHealth(health?.answer, health?.details)} fieldClassName={input} />
+        </div>
         <div className="sm:col-span-2">
           <button type="submit" className="mi-inscripcion-btn-primary">
             Guardar cambios

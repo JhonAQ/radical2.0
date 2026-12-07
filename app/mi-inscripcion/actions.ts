@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/utils/supabase/server";
 
+import { healthRpcFields, readHealth } from "@/utils/registration-health";
+
 export async function updateMyData(form: FormData) {
   const client = createClient(await cookies());
   const {
@@ -12,7 +14,8 @@ export async function updateMyData(form: FormData) {
   } = await client.auth.getUser();
   if (!user) redirect("/login");
   const text = (name: string) => String(form.get(name) || "").trim();
-  const { error } = await client.rpc("update_my_registration", {
+  const { error } = await client.rpc("update_my_registration_with_health", {
+    ...healthRpcFields(readHealth(text("health_answer"), text("health_details"))),
     p_id: text("id"),
     p_first_name: text("first_name"),
     p_last_name: text("last_name"),

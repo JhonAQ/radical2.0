@@ -9,6 +9,7 @@ import { PendingFieldset } from "../../components/PendingFieldset";
 import { CopyLinkButton } from "../../components/CopyLinkButton";
 import { ConfirmSubmitButton } from "../../components/ConfirmSubmitButton";
 import { PageHeader } from "../../components/PageHeader";
+import { InvitePaymentFields } from "../../components/InvitePaymentFields";
 
 export const metadata = { title: "Invitaciones | Radical 2.0" };
 
@@ -39,7 +40,7 @@ export default async function InvitacionesPage({
   const [{ data: invites }, { data: used }] = await Promise.all([
     client
       .from("registration_invites")
-      .select("id,token,label,note,plan,amount_per_person,slots,receipt_path,expires_at,revoked_at,created_at")
+      .select("id,token,label,note,plan,amount_per_person,slots,receipt_path,expires_at,revoked_at,created_at,kind,recipient_email,one_use,consumed_at")
       .order("created_at", { ascending: false }),
     client.from("registrations").select("id,first_name,last_name,invite_id").not("invite_id", "is", null),
   ]);
@@ -52,6 +53,7 @@ export default async function InvitacionesPage({
   const receiptUrls = new Map<string, string>();
   await Promise.all(
     (invites ?? []).map(async (i) => {
+      if (!i.receipt_path) return;
       const { data } = await client.storage.from("registration-receipts").createSignedUrl(i.receipt_path, 600);
       if (data?.signedUrl) receiptUrls.set(i.id, data.signedUrl);
     }),
@@ -60,32 +62,35 @@ export default async function InvitacionesPage({
   return (
     <div className="max-w-3xl space-y-4 lg:space-y-6">
       <PageHeader
-        title="Invitaciones con pago recibido"
-        description="Para quien ya pagó por otro medio (por ejemplo, una familia que yapeó a una directora). Cada persona entra con su cuenta de Google desde el enlace, llena sus datos y su inscripción queda aprobada con el abono indicado, sin subir comprobante. Si eliminas una inscripción hecha con el enlace, su cupo vuelve a quedar libre."
-        mobileDescription="Para quien ya pagó por otro medio: entra con el enlace, llena sus datos y queda aprobada sin subir comprobante."
+        title="Enlaces para registros externos"
+        description="Crea un enlace personal para quien se inscribió o pagó fuera de la web. Solo funciona con el correo indicado y se usa una vez. La persona completa sus datos con su cuenta de Google."
+        mobileDescription="Un enlace por persona, ligado a su correo y válido para un solo registro."
       />
       <FlashMessage error={params.error} success={params.success} />
 
       <form action={createInvite} className="space-y-4 rounded-xl border border-[#e2e8e4] bg-white p-5 shadow-sm sm:p-6">
         <PendingFieldset className="contents">
-          <h2 className="text-base font-bold text-[#082e39]">Nueva invitación</h2>
+          <h2 className="text-base font-bold text-[#082e39]">Nuevo enlace personal</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <InvitePaymentFields />
+          </div>
           <label className="block text-sm font-semibold text-[#082e39]">
-            Nombre del grupo
-            <input name="label" required maxLength={100} placeholder="Familia Quispe (3 hermanos)" className={`${adminInputClass} mt-2`} />
+            Nombre de la persona
+            <input name="label" required maxLength={100} placeholder="María Quispe" className={`${adminInputClass} mt-2`} />
           </label>
           <label className="block text-sm font-semibold text-[#082e39]">
-            Detalle interno del pago
+            Nota interna del caso
             <textarea
               name="note"
               required
               maxLength={500}
               rows={2}
-              placeholder="La hna. Pilar recibió S/ 150 por Yape el 20/11 y los depositó a la cuenta del campamento."
+              placeholder="Pago recibido por Yape el 20/11, o inscripción confirmada por el equipo."
               className={`${adminInputClass} mt-2`}
             />
             <span className="mt-1 block text-xs font-normal text-slate-500">Solo lo ve el equipo. Queda en la nota y el historial de cada inscripción.</span>
           </label>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm font-semibold text-[#082e39]">
               Plan
               <select name="plan" defaultValue="preventa" className={`${adminInputClass} mt-2`}>
@@ -93,25 +98,12 @@ export default async function InvitacionesPage({
                 <option value="regular">Regular (S/ 250)</option>
               </select>
             </label>
-            <label className="block text-sm font-semibold text-[#082e39]">
-              Abono por persona (S/)
-              <input name="amount" type="number" required min={50} max={250} step={1} defaultValue={50} className={`${adminInputClass} mt-2`} />
-            </label>
-            <label className="block text-sm font-semibold text-[#082e39]">
-              Cupos
-              <input name="slots" type="number" required min={1} max={20} step={1} defaultValue={3} className={`${adminInputClass} mt-2`} />
-            </label>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm font-semibold text-[#082e39]">
               Vence (opcional)
               <input name="expires" type="date" className={`${adminInputClass} mt-2`} />
               <span className="mt-1 block text-xs font-normal text-slate-500">Vale hasta las 12 de la noche de ese día.</span>
-            </label>
-            <label className="block text-sm font-semibold text-[#082e39]">
-              Captura del pago
-              <input name="receipt" type="file" required accept="image/jpeg,image/png,image/webp" className={`${adminInputClass} mt-2 py-2`} />
-              <span className="mt-1 block text-xs font-normal text-slate-500">JPG, PNG o WebP, hasta 3,5 MB.</span>
             </label>
           </div>
           <button className={adminButtonClass}>Crear enlace</button>
@@ -124,7 +116,7 @@ export default async function InvitacionesPage({
         {(invites ?? []).map((invite) => {
           const people = byInvite.get(invite.id) ?? [];
           const expired = isPast(invite.expires_at);
-          const state = invite.revoked_at ? "Desactivado" : expired ? "Vencido" : people.length >= invite.slots ? "Completo" : "Activo";
+          const state = invite.revoked_at ? "Desactivado" : expired ? "Vencido" : invite.consumed_at || people.length >= invite.slots ? "Usado" : "Activo";
           const active = state === "Activo";
           const url = `${origin}/invitacion/${invite.token}`;
           return (
@@ -136,7 +128,7 @@ export default async function InvitacionesPage({
                 <div className="min-w-0">
                   <h3 className="font-bold text-[#082e39]">{invite.label}</h3>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    {invite.plan === "preventa" ? "Preventa" : "Regular"} · S/ {invite.amount_per_person} por persona · {people.length} de {invite.slots} cupos usados
+                    {invite.plan === "preventa" ? "Preventa" : "Regular"} · {invite.kind === "registration_only" ? "Pago pendiente" : `S/ ${invite.amount_per_person} recibido`} · {invite.recipient_email ?? `${people.length} de ${invite.slots} cupos usados`}
                     {invite.expires_at && ` · vence el ${dateFmt.format(new Date(invite.expires_at))}`}
                   </p>
                 </div>

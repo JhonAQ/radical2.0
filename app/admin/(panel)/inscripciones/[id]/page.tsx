@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { createClient } from "@/utils/supabase/server";
 import { emailsForUsers } from "@/utils/supabase/service";
+import { healthAnswers, readHealth } from "@/utils/registration-health";
 import { ageAtCamp, isMinorAtCamp } from "@/utils/minors";
 import { formatTicketCode, ticketState, ticketUrl } from "@/utils/ticket";
 import { observationMessage, whatsappUrl } from "@/utils/whatsapp";
@@ -73,7 +74,7 @@ export default async function AdminInscripcionDetailPage({
   const registration = rawRegistration as Registration & { ticket_code: string | null };
   const selfUrl = `/admin/inscripciones/${registration.id}`;
 
-  const [{ data: rawPayments }, { data: rawHistory }, { data: rawCheckIns }, { data: prevReg }, { data: nextReg }] = await Promise.all([
+  const [{ data: rawPayments }, { data: rawHistory }, { data: rawCheckIns }, { data: prevReg }, { data: nextReg }, { data: rawHealth, error: healthError }] = await Promise.all([
     client
       .from("registration_payments")
       .select("*")
@@ -101,7 +102,9 @@ export default async function AdminInscripcionDetailPage({
       .order("created_at", { ascending: true })
       .limit(1)
       .maybeSingle(),
+    client.from("registration_health").select("answer,details").eq("registration_id", id).maybeSingle(),
   ]);
+  const health = readHealth(rawHealth?.answer, rawHealth?.details);
 
   const payments = (rawPayments as RegistrationPayment[]) || [];
   const history = (rawHistory as ReviewEvent[]) || [];
@@ -513,6 +516,12 @@ export default async function AdminInscripcionDetailPage({
                   <Phone size={15} aria-hidden />
                   Llamar
                 </a>,
+              )}
+              {dataRow(
+                "Salud y cuidados",
+                healthError ? "No disponible" : health.answer === "yes"
+                  ? <span className="whitespace-pre-wrap break-words">{health.details}</span>
+                  : health.answer ? healthAnswers[health.answer] : "Sin responder",
               )}
             </dl>
           </section>

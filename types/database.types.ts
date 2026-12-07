@@ -145,9 +145,25 @@ export type Database = {
         }
         Relationships: []
       }
+      registration_health: {
+        Row: { registration_id: string; answer: string; details: string }
+        Insert: { registration_id: string; answer: string; details?: string }
+        Update: { answer?: string; details?: string }
+        Relationships: [{
+          foreignKeyName: "registration_health_registration_id_fkey"
+          columns: ["registration_id"]
+          isOneToOne: true
+          referencedRelation: "registrations"
+          referencedColumns: ["id"]
+        }]
+      }
       registration_invites: {
         Row: {
           amount_per_person: number
+          kind: string
+          recipient_email: string | null
+          one_use: boolean
+          consumed_at: string | null
           created_at: string
           created_by: string | null
           expires_at: string | null
@@ -155,13 +171,17 @@ export type Database = {
           label: string
           note: string
           plan: string
-          receipt_path: string
+          receipt_path: string | null
           revoked_at: string | null
           slots: number
           token: string
         }
         Insert: {
           amount_per_person: number
+          kind?: string
+          recipient_email?: string | null
+          one_use?: boolean
+          consumed_at?: string | null
           created_at?: string
           created_by?: string | null
           expires_at?: string | null
@@ -169,13 +189,17 @@ export type Database = {
           label: string
           note: string
           plan: string
-          receipt_path: string
+          receipt_path: string | null
           revoked_at?: string | null
           slots: number
           token: string
         }
         Update: {
           amount_per_person?: number
+          kind?: string
+          recipient_email?: string | null
+          one_use?: boolean
+          consumed_at?: string | null
           created_at?: string
           created_by?: string | null
           expires_at?: string | null
@@ -183,7 +207,7 @@ export type Database = {
           label?: string
           note?: string
           plan?: string
-          receipt_path?: string
+          receipt_path?: string | null
           revoked_at?: string | null
           slots?: number
           token?: string
@@ -324,7 +348,7 @@ export type Database = {
           phone: string
           plan: string
           price: number
-          receipt_path: string
+          receipt_path: string | null
           review_note: string | null
           reviewed_at: string | null
           reviewed_by: string | null
@@ -353,7 +377,7 @@ export type Database = {
           phone: string
           plan: string
           price: number
-          receipt_path: string
+          receipt_path: string | null
           review_note?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -382,7 +406,7 @@ export type Database = {
           phone?: string
           plan?: string
           price?: number
-          receipt_path?: string
+          receipt_path?: string | null
           review_note?: string | null
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -458,10 +482,29 @@ export type Database = {
         Args: { p_token: string }
         Returns: {
           amount_per_person: number
+          kind: string
           plan: string
           slots_left: number
           state: string
         }[]
+      }
+      create_registration_with_health: {
+        Args: { p_registration: Json; p_health_answer: string; p_health_details: string }
+        Returns: string
+      }
+      redeem_registration_invite_with_health: {
+        Args: Database["public"]["Functions"]["redeem_registration_invite"]["Args"] & {
+          p_health_answer: string
+          p_health_details: string
+        }
+        Returns: string
+      }
+      update_my_registration_with_health: {
+        Args: Database["public"]["Functions"]["update_my_registration"]["Args"] & {
+          p_health_answer: string
+          p_health_details: string
+        }
+        Returns: undefined
       }
       redeem_registration_invite: {
         Args: {

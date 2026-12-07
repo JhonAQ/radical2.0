@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { INVITE_COOKIE, isInviteToken } from "@/utils/invite";
 
 /**
- * Enlace de invitación (pago ya recibido por el equipo). Guarda el código en una cookie
+ * Enlace para registro externo. Guarda el código en una cookie
  * para que sobreviva al inicio de sesión con Google y lleva a la inscripción, que lo lee.
  */
 export async function GET(request: Request, { params }: { params: Promise<{ token: string }> }) {
