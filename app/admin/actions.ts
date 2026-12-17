@@ -431,7 +431,10 @@ export async function createInvite(form: FormData) {
   const plan = String(form.get("plan") || "");
   const amount = Number(form.get("amount"));
   const expiresRaw = String(form.get("expires") || "");
-  const receipt = form.get("receipt");
+  const method = kind === "paid" && form.get("method") === "efectivo" ? "efectivo" : "yape";
+  const rawReceipt = form.get("receipt");
+  // En efectivo la foto es opcional: un input de archivo vacío llega como File de 0 bytes.
+  const receipt = rawReceipt instanceof File && (rawReceipt.size > 0 || method === "yape") ? rawReceipt : null;
   const price = plan === "preventa" ? 200 : plan === "regular" ? 250 : 0;
   if (
     !note || !price ||
@@ -443,11 +446,12 @@ export async function createInvite(form: FormData) {
   const expires = /^\d{4}-\d{2}-\d{2}$/.test(expiresRaw) ? new Date(`${expiresRaw}T23:59:59-05:00`) : null;
   if (expires && (Number.isNaN(expires.getTime()) || expires.getTime() <= Date.now()))
     redirect("/admin/invitaciones?error=invite_input");
-  if (kind === "paid" && (!(receipt instanceof File) || !receiptTypes[receipt.type] || receipt.size === 0 || receipt.size > 3.5 * 1024 * 1024))
+  const needsReceipt = kind === "paid" && (method === "yape" || receipt !== null);
+  if (needsReceipt && (!receipt || !receiptTypes[receipt.type] || receipt.size === 0 || receipt.size > 3.5 * 1024 * 1024))
     redirect("/admin/invitaciones?error=invite_receipt");
 
   let path: string | null = null;
-  if (kind === "paid" && receipt instanceof File) {
+  if (needsReceipt && receipt) {
     path = `${context.user.id}/invitacion-${crypto.randomUUID()}.${receiptTypes[receipt.type]}`;
     const { error: uploadError } = await context.client.storage
       .from("registration-receipts")
@@ -465,6 +469,7 @@ export async function createInvite(form: FormData) {
       last_name: lastName || null,
       note,
       kind,
+      payment_method: method,
       one_use: true,
       plan,
       amount_per_person: kind === "paid" ? amount : 0,

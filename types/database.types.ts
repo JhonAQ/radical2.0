@@ -165,6 +165,7 @@ export type Database = {
           kind: string
           recipient_email: string | null
           one_use: boolean
+          payment_method: string
           consumed_at: string | null
           created_at: string
           created_by: string | null
@@ -185,6 +186,7 @@ export type Database = {
           kind?: string
           recipient_email?: string | null
           one_use?: boolean
+          payment_method?: string
           consumed_at?: string | null
           created_at?: string
           created_by?: string | null
@@ -205,6 +207,7 @@ export type Database = {
           kind?: string
           recipient_email?: string | null
           one_use?: boolean
+          payment_method?: string
           consumed_at?: string | null
           created_at?: string
           created_by?: string | null

@@ -40,7 +40,7 @@ export default async function InvitacionesPage({
   const [{ data: invites }, { data: used, error: usedError }] = await Promise.all([
     client
       .from("registration_invites")
-      .select("id,token,label,note,plan,amount_per_person,slots,receipt_path,expires_at,revoked_at,created_at,kind,recipient_email,one_use,consumed_at")
+      .select("id,token,label,note,plan,amount_per_person,slots,receipt_path,expires_at,revoked_at,created_at,kind,payment_method,recipient_email,one_use,consumed_at")
       .order("created_at", { ascending: false }),
     client.from("registrations").select("id,first_name,last_name,invite_id").not("invite_id", "is", null),
   ]);
@@ -92,7 +92,7 @@ export default async function InvitacionesPage({
               required
               maxLength={500}
               rows={2}
-              placeholder="Pago recibido por Yape el 20/11, o inscripción confirmada por el equipo."
+              placeholder="Pago recibido por Yape el 20/11, o S/ 200 en efectivo recibidos por Ana."
               className={`${adminInputClass} mt-2`}
             />
             <span className="mt-1 block text-xs font-normal text-slate-500">Solo lo ve el equipo. Queda en la nota y el historial de cada inscripción.</span>
@@ -136,7 +136,7 @@ export default async function InvitacionesPage({
                 <div className="min-w-0">
                   <h3 className="font-bold text-[#082e39]">{invite.label}</h3>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    {invite.plan === "preventa" ? "Preventa" : "Regular"} · {invite.kind === "registration_only" ? "Pago pendiente" : `S/ ${invite.amount_per_person} recibido`} · {invite.recipient_email ?? `${people.length} de ${invite.slots} cupos usados`}
+                    {invite.plan === "preventa" ? "Preventa" : "Regular"} · {invite.kind === "registration_only" ? "Pago pendiente" : `S/ ${invite.amount_per_person} recibido${invite.payment_method === "efectivo" ? " en efectivo" : ""}`} · {invite.recipient_email ?? `${people.length} de ${invite.slots} cupos usados`}
                     {invite.expires_at && ` · vence el ${dateFmt.format(new Date(invite.expires_at))}`}
                   </p>
                 </div>
