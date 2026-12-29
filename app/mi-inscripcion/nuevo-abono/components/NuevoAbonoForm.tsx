@@ -15,6 +15,7 @@ import {
   Check,
   Wallet,
 } from "lucide-react";
+import { readReceiptImage, ReceiptImageError } from "@/utils/receipt-image";
 import { createClient } from "@/utils/supabase/client";
 
 const yapePhoneNumber = process.env.NEXT_PUBLIC_YAPE_PHONE || "";
@@ -52,10 +53,12 @@ export function NuevoAbonoForm({
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [receiptError, setReceiptError] = useState("");
   const [success, setSuccess] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const submitLock = useRef(false);
   const previewRef = useRef<string | null>(null);
+  const selectionRef = useRef(0);
   const [phoneCopied, setPhoneCopied] = useState(false);
 
   const minAmount = isCorrection ? 50 : 1;
@@ -65,36 +68,43 @@ export function NuevoAbonoForm({
     ? price - amount
     : Math.max(0, remaining - amount);
 
-  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
-    const selected = event.currentTarget.files?.[0];
+  async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const selected = input.files?.[0];
     if (!selected) return;
+    removeFile();
+    const selection = selectionRef.current;
     setError("");
 
-    if (!["image/jpeg", "image/png", "image/webp"].includes(selected.type)) {
-      setError("Elige una imagen JPG, PNG o WebP.");
-      return;
+    try {
+      const image = await readReceiptImage(selected);
+      if (selection !== selectionRef.current) return;
+      const url = URL.createObjectURL(image);
+      previewRef.current = url;
+      setPreviewUrl(url);
+      setFileName(image.name);
+      setFile(image);
+    } catch (cause) {
+      if (selection !== selectionRef.current) return;
+      setReceiptError(
+        cause instanceof ReceiptImageError
+          ? cause.message
+          : "No pudimos abrir esa imagen. Prueba con otra.",
+      );
+    } finally {
+      /* Permite volver a elegir el mismo archivo. */
+      if (selection === selectionRef.current) input.value = "";
     }
-    if (selected.size > 10 * 1024 * 1024) {
-      setError("La imagen debe pesar 10 MB o menos.");
-      return;
-    }
-
-    if (previewRef.current) URL.revokeObjectURL(previewRef.current);
-    const url = URL.createObjectURL(selected);
-    previewRef.current = url;
-    setPreviewUrl(url);
-    setFileName(selected.name);
-    setFile(selected);
-    event.currentTarget.value = "";
   }
 
   function removeFile() {
+    selectionRef.current += 1;
     if (previewRef.current) URL.revokeObjectURL(previewRef.current);
     previewRef.current = null;
     setPreviewUrl(null);
     setFileName("");
     setFile(null);
-    if (fileInputRef.current) fileInputRef.current.value = "";
+    setReceiptError("");
   }
 
   async function copyPhone() {
@@ -128,19 +138,6 @@ export function NuevoAbonoForm({
     setError("");
 
     try {
-      /* Validate image */
-      const verifyUrl = URL.createObjectURL(file);
-      try {
-        await new Promise<void>((resolve, reject) => {
-          const img = new window.Image();
-          img.onload = () => resolve();
-          img.onerror = () => reject(new Error("invalid-image"));
-          img.src = verifyUrl;
-        });
-      } finally {
-        URL.revokeObjectURL(verifyUrl);
-      }
-
       const client = createClient();
       const suffix =
         file.type === "image/png"
@@ -335,6 +332,11 @@ export function NuevoAbonoForm({
                 <FileText size={20} />
                 Elegir imagen del comprobante
               </label>
+            )}
+            {receiptError && (
+              <p className="mi-inscripcion-field-error" role="alert">
+                {receiptError}
+              </p>
             )}
           </div>
 
