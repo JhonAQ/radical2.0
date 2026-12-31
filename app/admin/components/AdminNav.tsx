@@ -18,6 +18,7 @@ import {
   SlidersHorizontal,
   Tent,
   Ticket,
+  Trophy,
   UserRoundX,
   UsersRound,
   WalletCards,
@@ -41,6 +42,7 @@ function mobileScreen(pathname: string): { title: string; back?: string } {
   if (pathname.startsWith("/admin/pagos")) return { title: "Validar comprobantes" };
   if (pathname.startsWith("/admin/escaner") || pathname.startsWith("/admin/ingresos") || pathname.startsWith("/admin/qr-abonos"))
     return { title: "Día del campamento" };
+  if (pathname.startsWith("/admin/puntos")) return { title: "Puntos de los grupos" };
   if (pathname.startsWith("/admin/reportes")) return { title: "Reportes" };
   if (pathname.startsWith("/admin/cuenta")) return { title: "Mi cuenta" };
   if (pathname.startsWith("/admin/configuracion") || pathname.startsWith("/admin/invitaciones") || pathname.startsWith("/admin/equipo"))
@@ -111,6 +113,7 @@ export function AdminNav({
       active: startsWithAny("/admin/escaner", "/admin/ingresos", "/admin/qr-abonos"),
       badge: 0,
     },
+    { href: "/admin/puntos", label: "Puntos", icon: Trophy, active: pathname.startsWith("/admin/puntos"), badge: 0 },
     { href: "/admin/reportes", label: "Reportes", icon: FileText, active: pathname.startsWith("/admin/reportes"), badge: 0 },
     ...(isMaster
       ? [
@@ -142,6 +145,7 @@ export function AdminNav({
     {
       label: "Día del campamento",
       items: [
+        { href: "/admin/puntos", label: "Puntos de los grupos", icon: Trophy, active: pathname.startsWith("/admin/puntos"), hint: "Anotar juegos y puntualidad" },
         { href: "/admin/ingresos", label: "Control de ingreso", icon: DoorOpen, active: pathname.startsWith("/admin/ingresos"), hint: "Quién llegó y quién falta" },
         { href: "/admin/qr-abonos", label: "QR para abonar", icon: QrCode, active: pathname.startsWith("/admin/qr-abonos"), hint: "Afiche para imprimir" },
       ],

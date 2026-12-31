@@ -452,9 +452,125 @@ export type Database = {
         }
         Relationships: []
       }
+      score_entries: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          id: number
+          note: string | null
+          points: number
+          reason: string
+          received_at: string
+          request_id: string
+          scorer_id: string | null
+          team_id: number
+          voided_at: string | null
+          voided_by: string | null
+        }
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          id?: never
+          note?: string | null
+          points: number
+          reason: string
+          received_at?: string
+          request_id: string
+          scorer_id?: string | null
+          team_id: number
+          voided_at?: string | null
+          voided_by?: string | null
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          id?: never
+          note?: string | null
+          points?: number
+          reason?: string
+          received_at?: string
+          request_id?: string
+          scorer_id?: string | null
+          team_id?: number
+          voided_at?: string | null
+          voided_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "score_entries_scorer_id_fkey"
+            columns: ["scorer_id"]
+            isOneToOne: false
+            referencedRelation: "score_scorers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "score_entries_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "score_teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      score_scorers: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          revoked_at: string | null
+          token: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          revoked_at?: string | null
+          token: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          revoked_at?: string | null
+          token?: string
+        }
+        Relationships: []
+      }
+      score_teams: {
+        Row: {
+          color: string
+          id: number
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          color: string
+          id: number
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          color?: string
+          id?: number
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
-      [_ in never]: never
+      score_totals: {
+        Row: {
+          color: string | null
+          id: number | null
+          name: string | null
+          total: number | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       admin_check_in_registration: {

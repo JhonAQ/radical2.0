@@ -1,5 +1,6 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -596,4 +597,49 @@ export async function deleteAccount(form: FormData) {
   const { error } = await service.auth.admin.deleteUser(id);
   revalidatePath("/admin", "layout");
   redirect(`${returnTo}${sep}${error ? "error=delete_account" : "success=account_deleted"}`);
+}
+
+export async function updateScoreTeams(form: FormData) {
+  const context = await adminContext();
+  if (!context) redirect("/admin?error=access");
+  const teams = form.getAll("id").map((id) => ({
+    id: Number(id),
+    name: String(form.get(`name_${id}`) || "").trim(),
+    color: String(form.get(`color_${id}`) || ""),
+  }));
+  if (!teams.length || teams.some((t) => !Number.isInteger(t.id) || !t.name || t.name.length > 40 || !/^#[0-9a-f]{6}$/i.test(t.color)))
+    redirect("/admin/puntos?error=score_teams");
+  const results = await Promise.all(
+    teams.map(({ id, name, color }) =>
+      context.client.from("score_teams").update({ name, color, updated_at: new Date().toISOString() }).eq("id", id).select("id"),
+    ),
+  );
+  revalidatePath("/admin/puntos");
+  redirect(`/admin/puntos?${results.some((r) => r.error || !r.data?.length) ? "error=score_teams" : "success=score_teams"}`);
+}
+
+export async function createScorer(form: FormData) {
+  const context = await adminContext();
+  if (!context) redirect("/admin?error=access");
+  const name = String(form.get("name") || "").trim();
+  if (!name || name.length > 60) redirect("/admin/puntos?error=scorer");
+  const { error } = await context.client
+    .from("score_scorers")
+    .insert({ name, token: randomBytes(24).toString("base64url") });
+  revalidatePath("/admin/puntos");
+  redirect(`/admin/puntos?${error ? "error=scorer" : "success=scorer"}`);
+}
+
+export async function revokeScorer(form: FormData) {
+  const context = await adminContext();
+  if (!context) redirect("/admin?error=access");
+  const id = String(form.get("id") || "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) redirect("/admin/puntos?error=scorer_revoke");
+  const { data, error } = await context.client
+    .from("score_scorers")
+    .update({ revoked_at: new Date().toISOString() })
+    .eq("id", id)
+    .select("id");
+  revalidatePath("/admin/puntos");
+  redirect(`/admin/puntos?${error || !data.length ? "error=scorer_revoke" : "success=scorer_revoked"}`);
 }
